@@ -31,5 +31,6 @@ export { ADDON_FOLDER_KEY, addonFolderSupported, type AddonFolder } from '../add
 export { createDataFolder, startDataFolderSync, type DataFolder, type DataFolderOptions, type DataFolderSyncOptions } from './dataFolder'
 export { createPackageStore, packageFolderOf, type PackageFolder, type PackageStore, type PackageStoreOptions } from './packageStore'
 export { createZip, readZip, type ZipEntry } from './zip'
+export { pickFolderFiles, type FolderFile } from './folderRead'
 export { storageUsage, clearOfflineCache, clearLocalItems, isPersisted, requestPersist, formatMb } from './storage'
 export { slot, configureWindowSlots, acquireSlot, otherWindowsOpen, openWindowCount, slotTag, slotKey, openNewWindow } from './windowSlot'
