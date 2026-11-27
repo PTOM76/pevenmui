@@ -1,4 +1,4 @@
-// ZIP（無圧縮）を作る。ファイル名は UTF-8（かなのファイル名もそのまま開ける）。React に依存しないので Worker からも使える
+// ZIP を作る（無圧縮）と読む（無圧縮と deflate）。ファイル名は UTF-8（かなのファイル名もそのまま開ける）。React に依存しないので Worker からも使える
 
 export interface ZipEntry {
   /** フォルダーは / で区切る */
@@ -80,4 +80,39 @@ export async function createZip(entries: ZipEntry[]): Promise<Blob> {
   end.setUint32(12, size, true)
   end.setUint32(16, offset, true)
   return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' })
+}
+
+/** ZIP を読む（無圧縮と deflate。名前 → 中身）。フォルダーの項目は除く。暗号化と ZIP64 には対応しない */
+export async function readZip(blob: Blob): Promise<Map<string, Blob>> {
+  const buf = new Uint8Array(await blob.arrayBuffer())
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+  // 終わりの記録（中央ディレクトリの位置）を後ろから探す
+  let end = -1
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--)
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i
+      break
+    }
+  if (end < 0) throw new Error('not a zip file')
+  const count = view.getUint16(end + 10, true)
+  let at = view.getUint32(end + 16, true)
+  const utf8 = new TextDecoder()
+  const out = new Map<string, Blob>()
+  for (let k = 0; k < count; k++) {
+    if (view.getUint32(at, true) !== 0x02014b50) throw new Error('broken zip directory')
+    const method = view.getUint16(at + 10, true)
+    const packed = view.getUint32(at + 20, true)
+    const nameLen = view.getUint16(at + 28, true)
+    const extraLen = view.getUint16(at + 30, true)
+    const commentLen = view.getUint16(at + 32, true)
+    const local = view.getUint32(at + 42, true)
+    const name = utf8.decode(buf.subarray(at + 46, at + 46 + nameLen))
+    at += 46 + nameLen + extraLen + commentLen
+    if (name.endsWith('/')) continue
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
+    const data = buf.slice(start, start + packed)
+    if (method === 0) out.set(name, new Blob([data]))
+    else if (method === 8) out.set(name, await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob())
+  }
+  return out
 }
