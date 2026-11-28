@@ -1,4 +1,8 @@
 // フォルダーを選び、中のファイル（サブフォルダーも含む）を、フォルダーからの相対パスと一緒に一覧にする。showDirectoryPicker が無いブラウザは webkitdirectory の入力欄で選ぶ
+
+/** 取り消し（AbortError）か。別の窓で開いた画面のエラーは、その窓の DOMException なので instanceof では見ない */
+const isAbort = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError'
+
 export interface FolderFile {
   /** 選んだフォルダーからの相対パス（/ 区切り） */
   path: string
@@ -44,7 +48,7 @@ export async function pickFolderFiles(accept: (name: string) => boolean = () => 
   try {
     dir = await pick({ id: 'pickFolderFiles', mode: 'read' })
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return null
+    if (isAbort(e)) return null
     throw e
   }
   const out: FolderFile[] = []

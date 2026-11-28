@@ -2,6 +2,9 @@ import { downloadBlob } from './download'
 import { isMobile } from './env'
 import type { Idb } from './idb'
 
+/** 取り消し（AbortError）か。別の窓で開いた画面のエラーは、その窓の DOMException なので instanceof では見ない */
+const isAbort = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError'
+
 /**
  * ファイルを開く・保存する場所の選択（File System Access API。Chrome・Edge のみ）。
  * 対応していないブラウザ（Firefox・Safari）は、今までどおりファイル選択の input とダウンロードで行う。
@@ -136,7 +139,7 @@ export async function pickSaveTarget(
     const ready = await handle.createWritable().catch(() => null)
     return ready ? writeTo(handle, remember, ready) : download
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return null
+    if (isAbort(e)) return null
     return download
   }
 }
@@ -155,7 +158,7 @@ export async function pickOpenFiles(exts: string[], description: string, multipl
     if (handles[0]) void addRecent(handles[0])
     return files
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return null
+    if (isAbort(e)) return null
     return undefined
   }
 }

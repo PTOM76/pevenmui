@@ -1,5 +1,8 @@
 import { canPickFiles, fileStore } from './fileAccess'
 
+/** 取り消し（AbortError）か。別の窓で開いた画面のエラーは、その窓の DOMException なので instanceof では見ない */
+const isAbort = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError'
+
 /**
  * 決めたフォルダーへの保存（File System Access API。Chrome・Edge のみ）。初回にフォルダーを選んで覚え（IndexedDB）、
  * 以後は選ばずに連番の名前で保存する。素材を何十個も書き出して、ほかのアプリ（DAW など）でそのフォルダーを開いて使うため
@@ -39,7 +42,7 @@ async function pickFolder(kind: string, win: Window): Promise<DirHandle | null> 
   try {
     h = await pick({ id: `folder-${kind}`, mode: 'readwrite' })
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return null
+    if (isAbort(e)) return null
     throw e
   }
   await fileStore()?.put(key(kind), h)
