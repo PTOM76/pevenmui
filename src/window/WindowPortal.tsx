@@ -18,6 +18,8 @@ export type WindowMode = 'dialog' | 'nativeDialog' | 'popover' | 'popup' | 'tab'
  * （ふつうのタブではポップアップに URL が出て見た目が悪く、Chromium 以外の PWA はポップアップを別のブラウザの窓で開くことがあるため）
  */
 export function autoWindowMode(): WindowMode {
+  // ネイティブ版（Tauri。WebView2 は Chromium）も、インストールした PWA と同じくサブウィンドウにする
+  if ('__TAURI_INTERNALS__' in window) return 'popup'
   const pwa = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches
   const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands ?? []
   const chromium = brands.some((b) => b.brand === 'Chromium')
