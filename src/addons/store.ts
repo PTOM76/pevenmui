@@ -44,8 +44,10 @@ export interface AddonsOptions<N extends string> {
   idb: Idb
   /** 配信している追加機能 */
   addons: AddonInfo<N>[]
-  /** 配信の基準の URL（`import.meta.env.BASE_URL`） */
+  /** 配信の基準の URL（`import.meta.env.BASE_URL`）。保存先と読み込みの URL もこれを使う */
   base: string
+  /** ダウンロード元の基準の URL（省くと base）。ネイティブ版は、アプリに追加機能を入れず、公開しているサイトから取る */
+  source?: string
   /**
    * 選んだフォルダーの中の置き場所の名前（試験的。pevenAddonsRoute と一致させる）。アプリの間で共通にすると、同じフォルダーを選んだアプリどうしで
    * 同じ追加機能を使える。既定は `<id>-addons`（ほかの名前にしても、前のものは読める）
@@ -94,6 +96,8 @@ export function createAddons<N extends string>(o: AddonsOptions<N>) {
   const folder = createAddonFolder(o.idb, o.folderName ?? cacheName, o.folderName ? [cacheName] : [])
   const baseUrl = (id: string) => new URL(`${o.base}addons/${id}/`, location.href)
   const manifestUrl = (id: string) => new URL('manifest.json', baseUrl(id)).href
+  // ダウンロード元（保存はアプリの中の baseUrl の名前で行う）
+  const sourceUrl = (id: string) => new URL(`${o.source ?? o.base}addons/${id}/`, location.href)
 
   // 導入、削除のたびに知らせる（メニューに出すかを決め直すため）
   const listeners = new Set<() => void>()
@@ -118,7 +122,7 @@ export function createAddons<N extends string>(o: AddonsOptions<N>) {
   /** 取得して大きさとハッシュを確かめる */
   const fetchChecked = async (m: AddonManifest, f: AddonFile, onBytes: (n: number) => void, signal?: AbortSignal) => {
     // 導入済みの古い版が Service Worker から返らないよう、クエリを付けて保存先と別の URL にする（ほかのサイトのものは、版を含む URL をそのまま使う）
-    const src = f.url ?? `${new URL(f.path, baseUrl(m.id)).href}?v=${encodeURIComponent(m.version)}`
+    const src = f.url ?? `${new URL(f.path, sourceUrl(m.id)).href}?v=${encodeURIComponent(m.version)}`
     const res = await fetch(src, { cache: 'no-store', signal })
     if (!res.ok) throw new Error(`${f.path}: HTTP ${res.status}`)
     const buf = await readAll(res, onBytes)
@@ -228,7 +232,7 @@ export function createAddons<N extends string>(o: AddonsOptions<N>) {
     /** 配信中のマニフェスト（HTTP キャッシュを通さず取り直す） */
     async fetchManifest(id: string): Promise<AddonManifest> {
       // 導入済みだと Service Worker が保存先のマニフェストを返すので、クエリを付けて別の URL にする
-      const res = await fetch(`${manifestUrl(id)}?t=${Date.now()}`, { cache: 'no-store' })
+      const res = await fetch(`${new URL('manifest.json', sourceUrl(id)).href}?t=${Date.now()}`, { cache: 'no-store' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return res.json()
     },
