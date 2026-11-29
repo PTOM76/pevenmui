@@ -20,7 +20,7 @@ export const BAR_TEXT_SX = {
  * ぶつかるので、そのときだけ使う
  */
 function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches
+  return '__TAURI_INTERNALS__' in window || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches
 }
 
 /** `key` が `group` のアクセスキーか（大文字・小文字は区別しない） */

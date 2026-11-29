@@ -5,6 +5,9 @@ export const isMobile = () => {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 }
 
-/** インストールした PWA として開いているか（ブラウザのタブではない） */
+/** ネイティブ版（Tauri）のアプリとして開いているか */
+export const isNativeApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+/** インストールした PWA かネイティブ版として開いているか（ブラウザのタブではない。窓のタイトルバーがある） */
 export const isStandalone = () =>
-  typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true)
+  typeof window !== 'undefined' && (isNativeApp() || window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true)

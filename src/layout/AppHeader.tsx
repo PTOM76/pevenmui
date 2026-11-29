@@ -63,7 +63,8 @@ export function AppHeader(p: { title?: string; icon: ReactNode; menus: MenuGroup
   const app = useApp()
   const title = p.title ?? app?.name
   const mobile = useMobileLayout()
-  const standalone = useMediaQuery('(display-mode: standalone), (display-mode: window-controls-overlay)')
+  // インストールした PWA とネイティブ版は、窓のタイトルバーにアイコンがあるので、アプリの中には出さない
+  const standalone = useMediaQuery('(display-mode: standalone), (display-mode: window-controls-overlay)') || '__TAURI_INTERNALS__' in window
   const landscape = useMediaQuery(LANDSCAPE_PHONE)
 
   if (mobile) {
