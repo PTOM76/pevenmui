@@ -15,9 +15,56 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000
  * メニューの「更新を確認」で見つけたときも、この通知を出す（promptUpdate）。
  * `build` は今動いている版（formatBuild で作る）。`devUpdates` なら、バージョンが同じでコミットだけ違う版（開発版）も知らせる
  */
-/** ネイティブ版（Tauri）は Service Worker で更新しないので出さない */
+/** ネイティブ版（Tauri）は Service Worker ではなく、アプリの更新（Tauri の updater）で知らせる */
 export function UpdatePrompt(...args: Parameters<typeof UpdatePromptWeb>) {
-  return isNativeApp() ? null : UpdatePromptWeb(...args)
+  return isNativeApp() ? NativeUpdatePrompt(args[0]) : UpdatePromptWeb(...args)
+}
+
+/** ネイティブ版: 起動して少したったら新しい版を確かめ、あれば知らせる。「更新」でダウンロードしてインストールし、再起動する（src-tauri の /app/update） */
+function NativeUpdatePrompt({ build, devUpdates: _d, ...corner }: { build: string; devUpdates?: boolean } & NoticeCorner) {
+  const l = useLabels()
+  const [found, setFound] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void fetch('http://wevocal.localhost/app/update/check')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((v: { version: string } | null) => v?.version && setFound(v.version))
+        .catch(() => {})
+    }, 5000)
+    return () => clearTimeout(t)
+  }, [])
+  const update = async () => {
+    const v = found
+    setFound(null)
+    setFailed(false)
+    const job = startJob('update', l.updating)
+    job.update(-1)
+    // インストールが済むとアプリが再起動する。戻ってきたら失敗
+    const r = await fetch('http://wevocal.localhost/app/update/install', { method: 'POST' }).catch(() => null)
+    job.end()
+    if (!r?.ok) {
+      setFailed(true)
+      setFound(v)
+    }
+  }
+  return (
+    <NoticeMessage
+      horizontal="right"
+      {...corner}
+      autoHideMs={null}
+      onClose={() => setFound(null)}
+      message={
+        found
+          ? {
+              severity: failed ? 'warning' : 'info',
+              message: <>{failed ? l.updateNotYet : l.updateAvailable}{fill(l.updateAvailableBuild, { from: build, to: found })}</>,
+              actions: [{ label: l.updateReload, onClick: () => void update() }],
+            }
+          : null
+      }
+    />
+  )
 }
 
 function UpdatePromptWeb({ build, devUpdates = false, ...corner }: { build: string; devUpdates?: boolean } & NoticeCorner) {
