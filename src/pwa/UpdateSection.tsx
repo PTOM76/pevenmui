@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isNativeApp } from '../web/env'
 import { Box, Button, CircularProgress, Typography } from '@mui/material'
 import { fill, useLabels, type Labels } from '../labels'
 import { checkForUpdate, getAppBuild, updateNow, type UpdateCheckResult } from './updateCheck'
@@ -11,7 +12,12 @@ const RESULT_TEXT: Record<UpdateCheckResult['kind'], keyof Labels> = {
 }
 
 /** 設定画面の「アップデート」: 今のバージョンと、新しい版の確認ボタン（Group の中に置く） */
-export function UpdateSection() {
+/** ネイティブ版（Tauri）は Service Worker で更新しないので出さない */
+export function UpdateSection(...args: Parameters<typeof UpdateSectionWeb>) {
+  return isNativeApp() ? null : UpdateSectionWeb(...args)
+}
+
+function UpdateSectionWeb() {
   const l = useLabels()
   const build = getAppBuild()
   const [checking, setChecking] = useState(false)

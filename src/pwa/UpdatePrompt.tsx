@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isNativeApp } from '../web/env'
 import { startJob } from '../progress/jobs'
 import { NoticeMessage, type NoticeCorner } from '../dialog/NoticeMessage'
 import { useRegisterSW } from 'virtual:pwa-register/react'
@@ -14,7 +15,12 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000
  * メニューの「更新を確認」で見つけたときも、この通知を出す（promptUpdate）。
  * `build` は今動いている版（formatBuild で作る）。`devUpdates` なら、バージョンが同じでコミットだけ違う版（開発版）も知らせる
  */
-export function UpdatePrompt({ build, devUpdates = false, ...corner }: { build: string; devUpdates?: boolean } & NoticeCorner) {
+/** ネイティブ版（Tauri）は Service Worker で更新しないので出さない */
+export function UpdatePrompt(...args: Parameters<typeof UpdatePromptWeb>) {
+  return isNativeApp() ? null : UpdatePromptWeb(...args)
+}
+
+function UpdatePromptWeb({ build, devUpdates = false, ...corner }: { build: string; devUpdates?: boolean } & NoticeCorner) {
   const l = useLabels()
   setAppBuild(build)
   setDevUpdates(devUpdates)
