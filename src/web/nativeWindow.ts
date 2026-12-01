@@ -26,3 +26,12 @@ export function setupNativeWindow() {
     void fetch(`${BASE}/fullscreen?label=${encodeURIComponent(label)}`).catch(() => {})
   })
 }
+
+/** 保存したファイルの場所（ネイティブ版の保存先なら。ほかは null） */
+export const nativePathOf = (file: unknown): string | null => {
+  const p = (file as { __nativePath?: unknown } | null | undefined)?.__nativePath
+  return typeof p === 'string' ? p : null
+}
+
+/** ファイルの場所をエクスプローラー（macOS は Finder）で開き、そのファイルを選ぶ（ネイティブ版） */
+export const revealNativePath = (path: string) => void fetch(`${BASE}/reveal?path=${encodeURIComponent(path)}`).catch(() => {})
