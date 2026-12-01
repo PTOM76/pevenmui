@@ -9,11 +9,13 @@ const guards = new Set<() => boolean>()
  * 確認が要らないか、確認で閉じると答えたら、ネイティブ側に閉じてよいと知らせる
  */
 if (typeof window !== 'undefined' && isNativeApp()) {
-  ;(window as Window & { __wevocalRequestClose?: () => void }).__wevocalRequestClose = () => {
+  // only は、アプリを終えずにこの窓だけ閉じる（新しいウィンドウ。印のタイトルにするとアプリが閉じる）
+  ;(window as Window & { __wevocalRequestClose?: (only?: boolean) => void }).__wevocalRequestClose = (only) => {
     const ja = document.documentElement.lang.startsWith('ja')
     const message = ja ? '保存していない変更があります。閉じますか？' : 'You have unsaved changes. Close anyway?'
     if ([...guards].some((g) => g()) && !window.confirm(message)) return
-    void fetch('http://wevocal.localhost/app/close', { method: 'POST' })
+    if (only) document.title = '__wevocal_close__'
+    else void fetch('http://wevocal.localhost/app/close', { method: 'POST' })
   }
 }
 
