@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { LABELS, LANG_NAMES, type Labels } from './labels'
 import { htmlLangOf } from './app'
+import { isNativeApp } from './web/env'
 
 type Dict = Record<string, string>
 
@@ -84,9 +85,13 @@ export function createI18n<M extends Record<B, Dict>, B extends string = 'en_us'
 
   const LangContext = createContext<Lang>(fallback)
 
+  // ネイティブ版（Tauri）では、`native.キー` の訳文があればそちらを使う（ブラウザや PWA と書いた文を、アプリ向けに言い換える）
+  const native = isNativeApp()
+  const pick = (lang: Lang, key: Key): string | undefined => (native ? (messages[lang] as Record<string, string> | undefined)?.[`native.${key}`] : undefined) ?? messages[lang]?.[key]
+
   /** 訳文を返す。`{name}` は `vars.name` で置き換える */
   const t = (key: Key, vars?: Record<string, string | number>): string =>
-    format(messages[current]?.[key] ?? messages[fallback]?.[key] ?? messages[base]?.[key] ?? key, vars)
+    format(pick(current, key) ?? pick(fallback, key) ?? pick(base, key) ?? key, vars)
 
   return {
     langs,
