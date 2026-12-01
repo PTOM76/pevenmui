@@ -284,11 +284,11 @@ export function WindowPortal(p: Props) {
       if (e.key === 'Escape' && !e.defaultPrevented) onCloseRef.current()
     }
     // 元のページを閉じたら一緒に閉じる（PiP はブラウザが閉じる）
-    const closeChild = () => win?.close()
+    const closeChild = () => closeWindow(win)
 
     openWindow(mode, p.name, p.width, p.height, atRef.current).then((w) => {
       if (disposed) {
-        w?.close()
+        closeWindow(w)
         return
       }
       if (!w) {
@@ -333,7 +333,7 @@ export function WindowPortal(p: Props) {
       htmlObserver?.disconnect()
       window.removeEventListener('pagehide', closeChild)
       if (win) onWindowRef.current?.(null)
-      win?.close()
+      closeWindow(win)
       setOpened(null)
     }
   }, [p.open, p.mode, p.name, p.width, p.height])
@@ -412,4 +412,20 @@ export function WindowPortal(p: Props) {
     ),
     opened.root,
   )
+}
+
+/**
+ * サブウィンドウを閉じる。ネイティブ版（Tauri）は、作った側からの close では窓が残る（中身だけが消えて白くなる）ので、
+ * 先にタイトルを印の文字列にして、アプリ（src-tauri）に閉じてもらう
+ */
+function closeWindow(w: Window | null | undefined) {
+  if (!w) return
+  if ('__TAURI_INTERNALS__' in window) {
+    try {
+      w.document.title = '__wevocal_close__'
+    } catch {
+      // 閉じかけで触れないときは、そのまま close する
+    }
+  }
+  w.close()
 }
