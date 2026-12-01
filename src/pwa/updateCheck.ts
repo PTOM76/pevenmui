@@ -4,6 +4,19 @@
  * 配信中の版は、ビルド時に書いた `version.json`（{ version, commit }）から読む
  */
 
+import { isNativeApp } from '../web/env'
+
+/** ネイティブ版のアプリの窓口（src-tauri の /app/update） */
+const NATIVE_APP = 'http://wevocal.localhost/app'
+
+/** ネイティブ版: 新しい版を確かめる。新しい版の番号、無ければ null、確かめられなければ undefined */
+export async function checkNative(): Promise<string | null | undefined> {
+  const r = await fetch(`${NATIVE_APP}/update/check`).catch(() => null)
+  if (!r?.ok) return undefined
+  const v = (await r.json().catch(() => undefined)) as { version: string } | null | undefined
+  return v === undefined ? undefined : (v?.version ?? null)
+}
+
 let registration: ServiceWorkerRegistration | null = null
 /** 今動いている版（UpdatePrompt が受け取る） */
 let appBuild = ''
@@ -91,6 +104,12 @@ async function fetchWaiting(r: ServiceWorkerRegistration): Promise<ServiceWorker
  * 入れ替えられなかったら false（新しい版がまだ配信されていない、など）
  */
 export async function updateNow(): Promise<boolean> {
+  // ネイティブ版はアプリの更新（Tauri の updater）。インストールが済むと再起動するので、戻ってきたら失敗
+  if (isNativeApp()) {
+    await checkNative()
+    const r = await fetch(`${NATIVE_APP}/update/install`, { method: 'POST' }).catch(() => null)
+    return !!r?.ok
+  }
   const r = registration
   if (!r) return false
   const sw = await fetchWaiting(r)
@@ -112,6 +131,10 @@ export type UpdateCheckResult = { kind: 'found'; build: string | null } | { kind
 
 /** 今すぐ新しい版を確認する。配信中の版（version.json）と比べるだけで、ダウンロードは「更新」で行う */
 export async function checkForUpdate(): Promise<UpdateCheckResult> {
+  if (isNativeApp()) {
+    const v = await checkNative()
+    return v === undefined ? { kind: 'failed' } : v ? { kind: 'found', build: v } : { kind: 'latest' }
+  }
   // 開発サーバーや、Service Worker が使えないブラウザでは更新できない
   if (!registration) return { kind: 'unsupported' }
   const build = await fetchLatestBuild()

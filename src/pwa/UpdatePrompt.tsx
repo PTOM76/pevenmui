@@ -4,7 +4,7 @@ import { startJob } from '../progress/jobs'
 import { NoticeMessage, type NoticeCorner } from '../dialog/NoticeMessage'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { fill, useLabels } from '../labels'
-import { fetchLatestBuild, isNewer, setAppBuild, setDevUpdates, setRegistration, setShowPrompt, updateNow } from './updateCheck'
+import { checkNative, fetchLatestBuild, isNewer, setAppBuild, setDevUpdates, setRegistration, setShowPrompt, updateNow } from './updateCheck'
 
 /** 開いたままでも新しい版に気づけるよう、更新を確認する間隔（ミリ秒） */
 const CHECK_INTERVAL_MS = 60 * 60 * 1000
@@ -25,14 +25,18 @@ function NativeUpdatePrompt({ build, devUpdates: _d, ...corner }: { build: strin
   const l = useLabels()
   const [found, setFound] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  setAppBuild(build)
   useEffect(() => {
-    const t = setTimeout(() => {
-      void fetch('http://wevocal.localhost/app/update/check')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((v: { version: string } | null) => v?.version && setFound(v.version))
-        .catch(() => {})
-    }, 5000)
-    return () => clearTimeout(t)
+    // メニューや設定の「更新を確認」で見つけたときも、この通知を出す
+    setShowPrompt((b) => b && setFound(b))
+    const check = () => void checkNative().then((v) => v && setFound(v))
+    // 起動して少したったら確かめ、開いたままでも気づけるよう 1 時間ごとに確かめる
+    const t = setTimeout(check, 5000)
+    const i = setInterval(check, CHECK_INTERVAL_MS)
+    return () => {
+      clearTimeout(t)
+      clearInterval(i)
+    }
   }, [])
   const update = async () => {
     const v = found
@@ -41,9 +45,9 @@ function NativeUpdatePrompt({ build, devUpdates: _d, ...corner }: { build: strin
     const job = startJob('update', l.updating)
     job.update(-1)
     // インストールが済むとアプリが再起動する。戻ってきたら失敗
-    const r = await fetch('http://wevocal.localhost/app/update/install', { method: 'POST' }).catch(() => null)
+    const ok = await updateNow()
     job.end()
-    if (!r?.ok) {
+    if (!ok) {
       setFailed(true)
       setFound(v)
     }
