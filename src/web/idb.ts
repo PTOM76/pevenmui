@@ -1,4 +1,5 @@
 // IndexedDB の最小限の読み書き（キーと値）。画面（メインスレッド）と Worker の両方から使える
+import { reviveNativeHandles } from './nativeFs'
 const STORE = 'kv'
 
 export interface Idb {
@@ -82,7 +83,8 @@ export function createIdb(dbName: string): Idb {
   })
 
   return {
-    get: (key) => withStore<unknown>('readonly', (s) => s.get(key)),
+    // ネイティブ版で保存したファイルとフォルダーは、使える形に戻す（nativeFs.ts）
+    get: (key) => withStore<unknown>('readonly', (s) => s.get(key)).then((v) => reviveNativeHandles(v)),
     getMany,
     put: (key, value) => withStore('readwrite', (s) => s.put(value, key)).then(() => {}),
     putMany,

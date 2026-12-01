@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import createCache, { type EmotionCache } from '@emotion/cache'
 import { CacheProvider } from '@emotion/react'
 import { CssBaseline, ThemeProvider, type Theme } from '@mui/material'
+import { installNativeFs } from '../web/nativeFs'
 
 /**
  * 画面の出し方。
@@ -169,7 +170,11 @@ function savePlacement(name: string, p: Placement) {
 /** 窓を開く。開けなければ null */
 async function openWindow(mode: ExternalMode, name: string, width: number, height: number, at?: { x: number; y: number }): Promise<Window | null> {
   // 窓の大きさの指定が無いと、ブラウザは別タブで開く
-  if (mode === 'tab') return window.open('', name)
+  if (mode === 'tab') {
+    const tab = window.open('', name)
+    if (tab) installNativeFs(tab)
+    return tab
+  }
   const saved = loadPlacement(name)
   // 画面の大きさ（zoom）を変えていれば、既定の大きさもその分広げる
   const w = saved?.w ?? width * getUiScale()
@@ -208,7 +213,10 @@ async function openWindow(mode: ExternalMode, name: string, width: number, heigh
     x = at.x
     y = at.y
   }
-  return window.open('', name, `popup,width=${Math.round(w)},height=${Math.round(h)},left=${Math.round(x)},top=${Math.round(y)}`)
+  const opened = window.open('', name, `popup,width=${Math.round(w)},height=${Math.round(h)},left=${Math.round(x)},top=${Math.round(y)}`)
+  // ネイティブ版は、サブウィンドウのファイルの仕組みもネイティブのものにする（許可を求めない）
+  if (opened) installNativeFs(opened)
+  return opened
 }
 
 /** 元のページの CSS（フォントなど）を新しい窓へ写す。MUI の部品の CSS は窓ごとの Emotion のキャッシュが入れる */

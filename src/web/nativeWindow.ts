@@ -1,11 +1,14 @@
 // ネイティブ版（Tauri）の窓を、ブラウザと同じように振る舞わせる。窓のタイトルバーの色をアプリの配色（<html> の dark か light のクラス）に合わせ、F11 で全画面を切り替える
 import { isNativeApp } from './env'
+import { installNativeFs } from './nativeFs'
 
 const BASE = 'http://wevocal.localhost/app'
 
 /** 起動時に 1 回呼ぶ（ネイティブ版でなければ何もしない） */
 export function setupNativeWindow() {
   if (!isNativeApp()) return
+  // ファイルの仕組みをネイティブのものにする（許可を求めない）
+  installNativeFs(window)
   const html = document.documentElement
   let last = ''
   const sync = () => {
