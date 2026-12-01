@@ -13,6 +13,7 @@
   "updateAvailable": "새 버전이 있습니다",
   "updateAvailableBuild": " ({from} → {to})",
   "updateReload": "업데이트",
+  "jobFinished": "{label} 작업이 끝났습니다",
   "updating": "업데이트 중…",
   "updateCheck": "지금 확인",
   "updateLatest": "최신 버전입니다",

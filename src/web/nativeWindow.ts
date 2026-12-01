@@ -35,3 +35,6 @@ export const nativePathOf = (file: unknown): string | null => {
 
 /** ファイルの場所をエクスプローラー（macOS は Finder）で開き、そのファイルを選ぶ（ネイティブ版） */
 export const revealNativePath = (path: string) => void fetch(`${BASE}/reveal?path=${encodeURIComponent(path)}`).catch(() => {})
+
+/** OS の通知を出す（ネイティブ版。窓が前面にないときに、長い処理が終わったことを知らせる） */
+export const notifyNative = (title: string, body: string) => void fetch(`${BASE}/notify?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`).catch(() => {})
