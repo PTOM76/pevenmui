@@ -181,9 +181,8 @@ const RECENT_MAX = 8
 export async function listRecent(): Promise<RecentFile[]> {
   try {
     const list = await store?.get(RECENT_KEY)
-    if (!Array.isArray(list)) return []
-    // ネイティブ版は、ネイティブの方式で覚えたファイルだけ（ブラウザの方式のものは開くたびに許可を求める）
-    return isNativeApp() ? (list as RecentFile[]).filter((r) => '__nativePath' in (r.handle as object)) : (list as RecentFile[])
+    // ネイティブ版でも、以前のブラウザの方式で覚えたものは残す（開くときに 1 回だけ許可を求めることがある）
+    return Array.isArray(list) ? (list as RecentFile[]) : []
   } catch {
     return []
   }
