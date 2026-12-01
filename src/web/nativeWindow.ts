@@ -38,3 +38,9 @@ export const revealNativePath = (path: string) => void fetch(`${BASE}/reveal?pat
 
 /** OS の通知を出す（ネイティブ版。窓が前面にないときに、長い処理が終わったことを知らせる） */
 export const notifyNative = (title: string, body: string) => void fetch(`${BASE}/notify?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`).catch(() => {})
+
+/** マウスの左ボタンが押されているか（ネイティブ版の Windows。分からなければ null） */
+export const nativePointerDown = (): Promise<boolean | null> =>
+  fetch(`${BASE}/pointer`)
+    .then((r) => (r.ok ? (r.json() as Promise<boolean | null>) : null))
+    .catch(() => null)

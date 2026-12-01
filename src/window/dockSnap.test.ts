@@ -104,4 +104,32 @@ describe('watchWindowSnap', () => {
     stop()
     expect(guides.at(-1)).toBeNull()
   })
+
+  it('ネイティブ版は、ボタンを離した瞬間に置き、押したまま止めても置かない', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { screenX: 0, screenY: 0, outerWidth: 1000, outerHeight: 800 })
+    let t = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => t)
+    const w = fake(win(500, 400))
+    const drops: string[] = []
+    let down = true
+    const stop = watchWindowSnap(w, { onGuide: () => {}, onDrop: (e) => drops.push(e), intervalMs: 50, settleMs: 300, pointerDown: async () => down })
+    const tick = async (ms: number) => {
+      t += ms
+      await vi.advanceTimersByTimeAsync(ms)
+    }
+    move(w, win(300, 400))
+    await tick(50)
+    move(w, win(80, 400))
+    await tick(50)
+    // 押したまま止めても（時間が経っても）置かない
+    await tick(1000)
+    expect(drops).toEqual([])
+    // 離したら、すぐに置く
+    down = false
+    await tick(50)
+    await tick(50)
+    expect(drops).toEqual(['left'])
+    stop()
+  })
 })

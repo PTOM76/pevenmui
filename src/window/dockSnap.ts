@@ -35,10 +35,20 @@ export const rectOf = (w: Window): Rect => ({ x: w.screenX, y: w.screenY, w: w.o
 
 /**
  * 別の窓 win を動かしているあいだ、位置を見張る。ブラウザには窓を動かした、離したというイベントがないので、
- * 位置を一定の間隔で読み、動かしているあいだは寄せた端を onGuide に知らせ、止まって少し経ったらその端を onDrop に渡す。
+ * 位置を一定の間隔で読み、動かしているあいだは寄せた端を onGuide に知らせ、止まって少し経ったら（ネイティブ版はボタンを離したら）その端を onDrop に渡す。
  * 大きさを変えたとき（左や上の端を引くと位置も変わる）は、動かしたとはみなさない。戻り値で見張りをやめる
  */
-export function watchWindowSnap(win: Window, o: { onGuide: (edge: DockEdge | null) => void; onDrop: (edge: DockEdge) => void; intervalMs?: number; settleMs?: number }): () => void {
+export function watchWindowSnap(
+  win: Window,
+  o: {
+    onGuide: (edge: DockEdge | null) => void
+    onDrop: (edge: DockEdge) => void
+    intervalMs?: number
+    settleMs?: number
+    /** マウスのボタンが押されているか（ネイティブ版）。分からなければ null（止まって少し経ったら離したとみなす） */
+    pointerDown?: () => Promise<boolean | null>
+  },
+): () => void {
   const interval = o.intervalMs ?? 120
   const settle = o.settleMs ?? 800
   let last = rectOf(win)
@@ -52,6 +62,15 @@ export function watchWindowSnap(win: Window, o: { onGuide: (edge: DockEdge | nul
     guided = null
     o.onGuide(null)
   }
+  /** 離した。止めたときの端が、動かしているあいだに寄っていた端と同じなら置く */
+  const finish = () => {
+    const edge = moves >= 2 && guided === snapEdge(rectOf(win), rectOf(window)) ? guided : null
+    reset()
+    if (edge) o.onDrop(edge)
+  }
+  // ボタンの状態を聞けるか（null はまだ分からない）。聞いている途中か
+  let canAsk: boolean | null = o.pointerDown ? null : false
+  let asking = false
   const id = setInterval(() => {
     if (win.closed) return
     const r = rectOf(win)
@@ -70,11 +89,24 @@ export function watchWindowSnap(win: Window, o: { onGuide: (edge: DockEdge | nul
       reset()
       return
     }
-    if (moves > 0 && now - movedAt >= settle) {
-      const edge = moves >= 2 && guided === snapEdge(r, rectOf(window)) ? guided : null
-      reset()
-      if (edge) o.onDrop(edge)
+    if (moves === 0) return
+    // ネイティブ版は、ボタンを離した瞬間に置く（待たず、途中で手を止めても置かない）
+    if (o.pointerDown && canAsk !== false) {
+      if (!asking) {
+        asking = true
+        void o.pointerDown().then((down) => {
+          asking = false
+          if (down === null) canAsk = false
+          else {
+            canAsk = true
+            if (!down && moves > 0) finish()
+          }
+        })
+      }
+      // 答えを待つあいだ（canAsk が null）も、時間では決めない
+      return
     }
+    if (now - movedAt >= settle) finish()
   }, interval)
   return () => {
     clearInterval(id)

@@ -4,6 +4,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Box, alpha } from '@mui/material'
 import { watchWindowSnap } from './dockSnap'
+import { isNativeApp } from '../web/env'
+import { nativePointerDown } from '../web/nativeWindow'
 import { captureScreenset, writeScreenset, type Screenset } from './dockLayout'
 
 /** 欄を置ける端 */
@@ -137,7 +139,7 @@ export function DockProvider({ labels, storageKey = 'peven.docked', windowSnap =
   )
   const [guide, setGuide] = useState<DockEdge | null>(null)
   const trackWindow = useCallback(
-    (name: string, win: Window) => (windowSnap ? watchWindowSnap(win, { onGuide: setGuide, onDrop: (edge) => setDocked(name, true, edge) }) : () => {}),
+    (name: string, win: Window) => (windowSnap ? watchWindowSnap(win, { onGuide: setGuide, onDrop: (edge) => setDocked(name, true, edge), ...(isNativeApp() ? { intervalMs: 50, pointerDown: nativePointerDown } : {}) }) : () => {}),
     [windowSnap, setDocked],
   )
   const [generation, setGeneration] = useState(0)
