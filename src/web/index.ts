@@ -15,6 +15,7 @@ export {
   pickOpenFiles,
   listRecent,
   rememberLaunched,
+  rememberNativeFile,
   rememberDropped,
   clearRecent,
   openRecent,

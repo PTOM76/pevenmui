@@ -117,6 +117,9 @@ class NativeDirHandle implements Stored {
   }
 }
 
+/** パスのファイル（ネイティブ版。起動のときに渡されたファイルなど） */
+export const nativeFileHandle = (path: string) => new NativeFileHandle(path)
+
 /** 保存しておいた値の中のネイティブのファイルとフォルダーを、使える形に戻す（配列とオブジェクトの中も 2 段まで） */
 export function reviveNativeHandles<T>(v: T, depth = 2): T {
   if (!v || typeof v !== 'object') return v

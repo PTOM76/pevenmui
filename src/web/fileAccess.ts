@@ -1,6 +1,7 @@
 import { downloadBlob } from './download'
-import { isMobile } from './env'
+import { isMobile, isNativeApp } from './env'
 import type { Idb } from './idb'
+import { nativeFileHandle } from './nativeFs'
 
 /** 取り消し（AbortError）か。別の窓で開いた画面のエラーは、その窓の DOMException なので instanceof では見ない */
 const isAbort = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError'
@@ -180,10 +181,17 @@ const RECENT_MAX = 8
 export async function listRecent(): Promise<RecentFile[]> {
   try {
     const list = await store?.get(RECENT_KEY)
-    return Array.isArray(list) ? (list as RecentFile[]) : []
+    if (!Array.isArray(list)) return []
+    // ネイティブ版は、ネイティブの方式で覚えたファイルだけ（ブラウザの方式のものは開くたびに許可を求める）
+    return isNativeApp() ? (list as RecentFile[]).filter((r) => '__nativePath' in (r.handle as object)) : (list as RecentFile[])
   } catch {
     return []
   }
+}
+
+/** ネイティブ版で、場所の分かっているファイル（ダブルクリックで起動したときなど）を、上書きできるファイルとして覚え、最近使用したファイルに記録する */
+export function rememberNativeFile(file: File, path: string) {
+  rememberLaunched(nativeFileHandle(path), file)
 }
 
 /** OS から渡されたファイル（ダブルクリックで起動したとき）を、最近使用したファイルに記録する */
@@ -197,6 +205,8 @@ export function rememberLaunched(handle: unknown, file?: File) {
  * （ファイルの参照はイベントの間しか取り出せない）。最初の1つだけ記録する
  */
 export function rememberDropped(e: DragEvent) {
+  // ネイティブ版は、ドロップしたファイルの場所を受け取れない。ブラウザの方式のファイルは保存のたびに許可を求めるので覚えない
+  if (isNativeApp()) return
   // DataTransferItemList は型の設定（DOM.Iterable）によっては反復できないので、Array.from で配列にする
   const item = Array.from(e.dataTransfer?.items ?? []).find((i) => i.kind === 'file') as (DataTransferItem & { getAsFileSystemHandle?: () => Promise<{ kind: string } | null> }) | undefined
   const p = item?.getAsFileSystemHandle?.()
