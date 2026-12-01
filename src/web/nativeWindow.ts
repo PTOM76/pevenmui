@@ -1,0 +1,25 @@
+// ネイティブ版（Tauri）の窓を、ブラウザと同じように振る舞わせる。窓のタイトルバーの色をアプリの配色（<html> の dark か light のクラス）に合わせ、F11 で全画面を切り替える
+import { isNativeApp } from './env'
+
+const BASE = 'http://wevocal.localhost/app'
+
+/** 起動時に 1 回呼ぶ（ネイティブ版でなければ何もしない） */
+export function setupNativeWindow() {
+  if (!isNativeApp()) return
+  const html = document.documentElement
+  let last = ''
+  const sync = () => {
+    const dark = html.classList.contains('dark') ? '1' : html.classList.contains('light') ? '0' : ''
+    if (dark === last) return
+    last = dark
+    void fetch(`${BASE}/theme?dark=${dark}`).catch(() => {})
+  }
+  sync()
+  new MutationObserver(sync).observe(html, { attributes: true, attributeFilter: ['class'] })
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'F11' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    const label = (window as Window & { __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } } }).__TAURI_INTERNALS__?.metadata?.currentWindow?.label ?? 'main'
+    void fetch(`${BASE}/fullscreen?label=${encodeURIComponent(label)}`).catch(() => {})
+  })
+}
