@@ -204,8 +204,11 @@ export function rememberLaunched(handle: unknown, file?: File) {
  * （ファイルの参照はイベントの間しか取り出せない）。最初の1つだけ記録する
  */
 export function rememberDropped(e: DragEvent) {
-  // ネイティブ版は、ドロップしたファイルの場所を受け取れない。ブラウザの方式のファイルは保存のたびに許可を求めるので覚えない
-  if (isNativeApp()) return
+  // ネイティブ版は、ドロップしたファイルを WebView2 に渡して場所を教えてもらい、場所で覚える（Windows。上書き保存で許可を求めない）
+  if (isNativeApp()) {
+    void rememberDroppedNative(Array.from(e.dataTransfer?.files ?? []))
+    return
+  }
   // DataTransferItemList は型の設定（DOM.Iterable）によっては反復できないので、Array.from で配列にする
   const item = Array.from(e.dataTransfer?.items ?? []).find((i) => i.kind === 'file') as (DataTransferItem & { getAsFileSystemHandle?: () => Promise<{ kind: string } | null> }) | undefined
   const p = item?.getAsFileSystemHandle?.()
@@ -254,4 +257,25 @@ const recentListeners = new Set<() => void>()
 export function onRecentChange(f: () => void) {
   recentListeners.add(f)
   return () => void recentListeners.delete(f)
+}
+
+/** ドロップしたファイルの場所をネイティブ側（WebView2）から受け取り、場所で覚える。受け取れなければ何もしない（macOS、Linux） */
+async function rememberDroppedNative(files: File[]) {
+  const wv = (window as Window & { chrome?: { webview?: { postMessageWithAdditionalObjects?: (m: unknown, o: unknown[]) => void } } }).chrome?.webview
+  if (!files.length || !wv?.postMessageWithAdditionalObjects) return
+  wv.postMessageWithAdditionalObjects('wevocal-dropped', files)
+  // ネイティブ側が場所を読むのを待って受け取る
+  for (let k = 0; k < 10; k++) {
+    await new Promise((r) => setTimeout(r, 50))
+    const paths = (await fetch('http://wevocal.localhost/app/dropped').then((r) => r.json()).catch(() => [])) as string[]
+    if (paths.length) {
+      // 最近使用したファイルには最初の 1 つだけ記録する（ほかは上書き保存のために場所を覚えるだけ）
+      files.forEach((f, i) => {
+        if (!paths[i]) return
+        if (i === 0) rememberNativeFile(f, paths[i])
+        else opened.set(f, nativeFileHandle(paths[i]) as unknown as FileHandle)
+      })
+      return
+    }
+  }
 }
